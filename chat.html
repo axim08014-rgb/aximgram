@@ -5,32 +5,50 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>aximgram</title>
 <style>
+:root{--bg:#0f131a;--panel:#181e28;--text:#e8ecf3;--mute:#8f99ab;--line:#2a3240}
+:root.light{--bg:#eef1f6;--panel:#fff;--text:#182030;--mute:#5d677a;--line:#d5dbe5}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
-body{font:16px/1.4 system-ui,sans-serif;background:#0f131a;color:#e8ecf3}
+body{font:16px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--text)}
 [hidden]{display:none!important}
 #root{height:100%;height:100dvh;max-width:720px;margin:auto;display:flex;flex-direction:column}
-header{display:flex;gap:8px;align-items:center;background:#181e28;padding:10px 12px}
+header{display:flex;gap:8px;align-items:center;background:var(--panel);padding:10px 12px}
 h1{font-size:19px}
 #view{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
-input,button{font:inherit;color:inherit;border-radius:16px;border:1px solid #2a3240;background:#181e28;padding:11px 14px}
+input,button{font:inherit;color:inherit;border-radius:16px;border:1px solid var(--line);background:var(--panel);padding:11px 14px}
 button{cursor:pointer;border:0;background:#3b76e8;color:#fff}
 form{display:flex;flex-direction:column;gap:10px}
 h2{font-size:17px;margin-top:8px}
-.row{background:#181e28;color:inherit;text-align:left;flex:none}
-.row small{display:block;color:#8f99ab;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.msg{flex:none;max-width:80%;align-self:flex-start;background:#181e28;border-radius:16px;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.row{background:var(--panel);color:inherit;text-align:left;flex:none}
+.row small{display:block;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg{flex:none;max-width:80%;align-self:flex-start;background:var(--panel);border-radius:16px;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.me{align-self:flex-end;background:#3b76e8}
 .msg b{display:block;font-size:13px;color:#7aa7ff}
 .msg small{display:block;font-size:11px;opacity:.65;text-align:right}
 .msg button{background:none;font-size:11px;padding:0 0 0 8px}
-#send{flex-direction:row;background:#181e28;padding:10px}
-#send input{flex:1;min-width:0;background:#0f131a}
-nav{display:flex;background:#181e28;border-top:1px solid #2a3240}
-nav button{flex:1;background:none;color:#8f99ab;border-radius:0}
+#send{flex-direction:row;background:var(--panel);padding:10px}
+#send input{flex:1;min-width:0;background:var(--bg)}
+nav{display:flex;background:var(--panel);border-top:1px solid var(--line)}
+nav button{flex:1;background:none;color:var(--mute);border-radius:0}
 nav button[aria-pressed=true]{color:#7aa7ff;font-weight:700}
 #status{color:#ffcf66;padding:0 12px}
-.hint{color:#8f99ab;text-align:center}
+.hint{color:var(--mute);text-align:center}
+.msg.me{color:#fff}
+body.big .msg{font-size:20px}
+.msg b img{width:22px;height:22px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.row{display:flex!important;align-items:center;gap:12px;width:100%}
+.row span{flex:1;min-width:0}
+.av{flex:none;width:44px;height:44px;border-radius:50%;background:#3b76e8;color:#fff;display:grid;place-items:center;overflow:hidden;font-weight:700}
+.av img{width:100%;height:100%;object-fit:cover}
+.card{border-radius:18px;background:var(--panel);min-height:96px;padding:14px;display:flex;gap:12px;align-items:center;flex:none}
+.card.bg{color:#fff;text-shadow:0 1px 4px #000}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dot{width:40px;height:40px;border-radius:50%;padding:0;border:2px solid var(--line)}
+.dot[aria-pressed=true]{border:3px solid var(--text)}
+#star{align-self:center;flex:none;width:170px;height:170px;border-radius:50%;font-size:84px;background:var(--panel);border:4px solid #f5b50a;touch-action:manipulation;user-select:none}
+#star:active{transform:scale(.93)}
+.num{font-size:34px;font-weight:700;text-align:center}
+nav button{padding:8px 2px;font-size:12px}
 </style>
 </head>
 <body>
@@ -39,7 +57,7 @@ nav button[aria-pressed=true]{color:#7aa7ff;font-weight:700}
 <p id="status" aria-live="polite"></p>
 <div id="view"><p class="hint">Загрузка…</p></div>
 <form id="send" hidden><input id="text" maxlength="2000" autocomplete="off" placeholder="Сообщение" aria-label="Сообщение"><button>➤</button></form>
-<nav id="tabs" hidden><button data-tab="chats">💬 Чаты</button><button data-tab="contacts">🔍 Поиск</button><button data-tab="profile">👤 Профиль</button></nav>
+<nav id="tabs" hidden><button data-tab="chats">💬<br>Чаты</button><button data-tab="contacts">🔍<br>Поиск</button><button data-tab="clicker">⭐<br>Кликер</button><button data-tab="settings">⚙️<br>Настройки</button><button data-tab="profile">👤<br>Профиль</button></nav>
 </div>
 
 <script type="module">
@@ -47,7 +65,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,
   sendEmailVerification,signInWithPhoneNumber,RecaptchaVerifier,signOut}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,doc,getDoc,getDocs,addDoc,deleteDoc,onSnapshot,query,where,orderBy,limit,writeBatch,serverTimestamp}
+import {getFirestore,collection,doc,getDoc,addDoc,deleteDoc,setDoc,onSnapshot,query,where,orderBy,limit,writeBatch,serverTimestamp}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app=initializeApp({
@@ -78,14 +96,47 @@ const ERRORS={
 const fail=e=>say(ERRORS[e.code]||"Ошибка: "+(e.code||e.message));
 
 let me=null,users={},chats=[],tab="chats",open=null,stops=[],stopRoom=null;
-const nameOf=id=>users[id]?.username?"@"+users[id].username:"Гость "+id.slice(0,4);
+let subs={},game=null,timer=0,premiumPage=false;
+const isPremium=id=>subs[id]?.until>Date.now();
+const nameOf=id=>(users[id]?.username?"@"+users[id].username:"Гость "+id.slice(0,4))+(isPremium(id)?" ⭐":"");
+const COLORS=["","#e5484d","#d9730d","#2f9e44","#0d9488","#8e4ec6","#d6409f"];
+function svg(body){return `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 160" preserveAspectRatio="xMidYMax slice">'+body+'</svg>')}") center bottom/cover`}
+function stars(back,fill,n,size){
+  let p="";
+  for(let i=0;i<n;i++)p+=`<path transform="translate(${(i*97+31)%400} ${(i*57+13)%160}) scale(${size*(1+i%3)/2})" d="M0-5 1.2-1.2 5 0 1.2 1.2 0 5-1.2 1.2-5 0-1.2-1.2Z" fill="${fill}"/>`;
+  return svg(`<rect width="400" height="160" fill="${back}"/>`+p);
+}
+const wheel=x=>`<circle cx="${x}" cy="138" r="17" fill="#0b0b10"/><circle cx="${x}" cy="138" r="8" fill="#b8bcc8"/>`;
+const car=(sky,paint)=>svg(`<rect width="400" height="160" fill="${sky}"/><circle cx="300" cy="95" r="45" fill="#ff8a3d" opacity=".55"/><rect y="142" width="400" height="18" fill="#171720"/><path d="M62 138 70 118 140 108 205 82 262 84 312 108 356 116 362 138Z" fill="${paint}"/><path d="M160 107 208 88 250 90 278 108Z" fill="#141824"/><path d="M66 119 56 103 92 105 96 115Z" fill="${paint}"/>`+wheel(118)+wheel(308));
+const BGS=["",stars("#0b1026","#fff",45,1),stars("#3b0764","#fde68a",30,1.4),stars("#111","#f5c542",22,2),car("#2a1650","#f4c20d"),car("#10233f","#e11d48"),car("#16181d","#22c55e")];
+const color=id=>isPremium(id)&&COLORS[users[id]?.color]||"";
+function avatar(id){
+  const src=users[id]?.avatar;
+  if(typeof src!=="string"||!src.startsWith("data:image/jpeg;base64,"))return null;
+  const i=el("img");i.src=src;i.alt="";return i;
+}
+function person(id,sub,fn){
+  const b=el("button","","row");b.type="button";b.onclick=fn;
+  const av=el("div","","av"),name=nameOf(id),text=el("span",name);
+  av.append(avatar(id)||name.replace("@","")[0]);text.style.color=color(id);
+  if(sub)text.append(el("small",sub));
+  b.append(av,text);return b;
+}
+const prefs={light:false,big:false,enter:true,wall:0};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem("aximprefs")))}catch(e){}
+function apply(){
+  document.documentElement.classList.toggle("light",prefs.light);
+  document.body.classList.toggle("big",prefs.big);
+  try{localStorage.setItem("aximprefs",JSON.stringify(prefs))}catch(e){}
+}
 const pairOf=id=>[me,id].sort().join("_");
 const other=c=>c.members.find(m=>m!==me);
 
 function screen(title,...nodes){
   stopRoom?.();stopRoom=null;
+  $("view").style.background=open&&prefs.wall?BGS[prefs.wall]:"";
   $("title").textContent=title;$("view").replaceChildren(...nodes);
-  $("send").hidden=!open;$("back").hidden=!open;
+  $("send").hidden=!open;$("back").hidden=!open&&!premiumPage;
   for(const b of $("tabs").children)b.setAttribute("aria-pressed",b.dataset.tab===tab);
 }
 function row(title,sub,fn){const b=button(title,fn,"row");if(sub)b.append(el("small",sub));return b}
@@ -93,10 +144,14 @@ function row(title,sub,fn){const b=button(title,fn,"row");if(sub)b.append(el("sm
 function show(){
   say("");
   if(open)return room();
+  if(premiumPage)return shop();
+  if(tab==="clicker")return clicker();
+  if(tab==="settings")return settings();
   if(tab==="chats"){
     const list=[...chats].sort((a,b)=>b.ts.toMillis()-a.ts.toMillis());
     return screen("aximgram",row("# Общий чат","Все участники aximgram",()=>go("general")),
-      ...list.map(c=>row(nameOf(other(c)),c.last,()=>go(other(c)))));
+      row("⭐ Комната Premium",isPremium(me)?"Только для Premium":"Нужна подписка",()=>isPremium(me)?go("vip"):buy()),
+      ...list.map(c=>person(other(c),c.last,()=>go(other(c)))));
   }
   if(tab==="contacts"){
     const q=input("@юзернейм или номер"),found=el("div");
@@ -104,7 +159,7 @@ function show(){
     const draw=()=>{
       const text=q.value.trim().replace(/^@/,"").toLowerCase(),num=q.value.replace(/\D/g,"");
       const ids=Object.keys(users).filter(id=>id!==me&&(!text||users[id].username?.startsWith(text)||(num.length>4&&String(users[id].number||"").replace(/\D/g,"")===num)));
-      found.replaceChildren(...ids.slice(0,50).map(id=>row(nameOf(id),users[id].number||"Написать",()=>go(id))));
+      found.replaceChildren(...ids.slice(0,50).map(id=>person(id,users[id].number||"Написать",()=>go(id))));
       if(!ids.length)found.append(el("p","Никого не нашли","hint"));
     };
     q.oninput=draw;draw();
@@ -125,25 +180,107 @@ function show(){
         if(username)batch.set(doc(db,"usernames",username),{uid:me});
         if(old)batch.delete(doc(db,"usernames",old));
       }
-      batch.set(doc(db,"users",me),{username,number});
+      batch.set(doc(db,"users",me),{...users[me],username,number});
       await batch.commit();say("Сохранено");
     }catch(err){fail(err)}
     b.disabled=false;
   };
   const account=auth.currentUser.email||auth.currentUser.phoneNumber;
-  screen("Профиль",el("h2",nameOf(me)),el("p","Вход: "+account+" (видите только вы)","hint"),f,button("Выйти",()=>signOut(auth)));
+  const card=el("div","","card"),av=el("div","","av"),title=el("h2",nameOf(me));
+  av.append(avatar(me)||nameOf(me).replace("@","")[0]);title.style.color=color(me);card.append(av,title);
+  if(isPremium(me)&&BGS[users[me]?.bg]){card.classList.add("bg");card.style.background=BGS[users[me].bg];title.style.color="#fff"}
+  screen("Профиль",card,...photo(),f,...style(),row("⭐ aximgram Premium",isPremium(me)?"Активен до "+new Date(subs[me].until).toLocaleDateString("ru"):"От 2000 ⭐",buy),el("p","Вход: "+account+" (видите только вы)","hint"),button("Выйти",()=>signOut(auth)));
 }
 
-function go(id){open=id;show()}
+function go(id){open=id;premiumPage=false;show()}
+function buy(){premiumPage=true;show()}
+async function update(fields){
+  try{
+    const p={username:users[me]?.username||"",number:users[me]?.number||"",...users[me],...fields};
+    await setDoc(doc(db,"users",me),p);users[me]=p;show();
+  }catch(e){fail(e)}
+}
+function photo(){
+  const file=input("","file"),box=el("div","","chips");file.accept="image/*";file.hidden=true;
+  file.onchange=async()=>{
+    if(!file.files[0])return;
+    const url=URL.createObjectURL(file.files[0]);
+    try{
+      const img=new Image();img.src=url;await img.decode();
+      const side=Math.min(img.naturalWidth,img.naturalHeight),c=el("canvas");c.width=c.height=128;
+      c.getContext("2d").drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,0,0,128,128);
+      await update({avatar:c.toDataURL("image/jpeg",.75)});
+    }catch(e){say("Не получилось открыть это фото")}
+    URL.revokeObjectURL(url);
+  };
+  box.append(button("📷 Выбрать аватарку",()=>file.click()),file);
+  if(users[me]?.avatar)box.append(button("Убрать фото",()=>update({avatar:""})));
+  return[box];
+}
+function style(){
+  if(!isPremium(me))return[el("p","С Premium можно менять цвет ника и фон профиля.","hint")];
+  const pick=(title,key,list)=>{
+    const box=el("div","","chips");box.append(el("span",title));
+    list.forEach((v,i)=>{
+      const b=button(i?"":"✕",()=>update({[key]:i}),"dot");b.style.background=v;
+      b.setAttribute("aria-label",title+" "+i);b.setAttribute("aria-pressed",i===(users[me]?.[key]||0));box.append(b);
+    });
+    return box;
+  };
+  return[pick("Цвет ника","color",COLORS),pick("Фон","bg",BGS)];
+}
+const saveGame=()=>{clearTimeout(timer);timer=0;return setDoc(doc(db,"game",me),{...game}).catch(fail)};
+const later=()=>{if(!timer)timer=setTimeout(saveGame,1000)};
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&timer)saveGame()});
+function clicker(){
+  if(!game)return screen("Кликер",el("p","Звёзды не загрузились. Проверьте правила Firestore и обновите страницу.","hint"));
+  const num=el("p","","num"),info=el("p","","hint"),star=button("⭐",()=>{game.stars+=game.power;draw();later()}),up=button("",()=>{
+    if(game.stars<cost())return;
+    game.stars-=cost();game.power++;draw();later();
+  });
+  const cost=()=>50*game.power**2;
+  const draw=()=>{num.textContent=game.stars+" ⭐";info.textContent="За клик: +"+game.power+" ⭐";up.textContent="Прокачать за "+cost()+" ⭐";up.style.opacity=game.stars<cost()?.5:1};
+  star.id="star";star.setAttribute("aria-label","Получить звезду");draw();
+  screen("Кликер",num,star,info,up,row("⭐ aximgram Premium","От 2000 ⭐",buy));
+}
+function shop(){
+  const plans=[["1 месяц",2000,1],["3 месяца",5600,3],["6 месяцев",10000,6],["1 год",18000,12]];
+  screen("aximgram Premium",
+    el("p",isPremium(me)?"Активен до "+new Date(subs[me].until).toLocaleDateString("ru"):"Значок ⭐, своя комната, цвет ника и фоны профиля","hint"),
+    el("p",game?"У вас "+game.stars+" ⭐":"Баланс не загружен","num"),
+    ...plans.map(([t,price,months])=>row(t,price+" ⭐",async()=>{
+      if(!game||game.stars<price)return say("Не хватает звёзд. Заработайте их в «Кликере».");
+      const d=new Date(Math.max(Date.now(),subs[me]?.until||0));d.setMonth(d.getMonth()+months);
+      clearTimeout(timer);timer=0;
+      const batch=writeBatch(db);
+      batch.set(doc(db,"game",me),{stars:game.stars-price,power:game.power});
+      batch.set(doc(db,"premium",me),{until:d.getTime()});
+      game.stars-=price;
+      try{await batch.commit();subs[me]={until:d.getTime()};show();say("Premium подключён")}
+      catch(e){game.stars+=price;fail(e)}
+    })));
+}
+function settings(){
+  const walls=["обычные","белые звёзды","фиолетовые звёзды","золотые звёзды","жёлтый суперкар","красный суперкар","зелёный суперкар"];
+  const item=(t,v,fn)=>row(t,v,()=>{fn();apply();show()});
+  screen("Настройки",
+    item("🌙 Тема",prefs.light?"светлая":"тёмная",()=>prefs.light=!prefs.light),
+    item("🖼️ Обои чата",walls[prefs.wall],()=>prefs.wall=(prefs.wall+1)%walls.length),
+    item("🔠 Крупный текст",prefs.big?"включён":"выключен",()=>prefs.big=!prefs.big),
+    item("↵ Отправка по Enter",prefs.enter?"включена":"выключена",()=>prefs.enter=!prefs.enter),
+    row("⭐ aximgram Premium",isPremium(me)?"Активен":"От 2000 ⭐",buy));
+}
 function room(){
-  const id=open,group=id==="general";
-  screen(group?"Общий чат":nameOf(id),el("p","Загрузка…","hint"));
-  const path=group?["general"]:["chats",pairOf(id),"messages"];
+  const id=open,group=id==="general"||id==="vip";
+  screen(id==="general"?"Общий чат":id==="vip"?"⭐ Комната Premium":nameOf(id),el("p","Загрузка…","hint"));
+  const path=group?[id]:["chats",pairOf(id),"messages"];
   stopRoom=onSnapshot(query(collection(db,...path),orderBy("ts","desc"),limit(200)),snap=>{
     const view=$("view");
     view.replaceChildren(...snap.docs.reverse().map(d=>{
       const m=d.data({serverTimestamps:"estimate"}),from=group?m.uid:m.from,box=el("div","",from===me?"msg me":"msg");
-      if(group&&from!==me)box.append(el("b",nameOf(from)));
+      if(group&&from!==me){
+        const who=el("b",nameOf(from)),pic=avatar(from);who.style.color=color(from);if(pic)who.prepend(pic);box.append(who);
+      }
       box.append(el("span",m.text));
       const info=el("small",m.ts.toDate().toLocaleString("ru",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}));
       if(from===me)info.append(button("удалить",()=>deleteDoc(d.ref).catch(fail)));
@@ -160,7 +297,7 @@ $("send").onsubmit=async e=>{
   if(!text)return;
   $("text").value="";
   try{
-    if(id==="general")await addDoc(collection(db,"general"),{uid:me,text,ts:serverTimestamp()});
+    if(id==="general"||id==="vip")await addDoc(collection(db,id),{uid:me,text,ts:serverTimestamp()});
     else{
       const pair=pairOf(id),batch=writeBatch(db);
       batch.set(doc(db,"chats",pair),{members:[me,id].sort(),last:text.slice(0,80),ts:serverTimestamp()});
@@ -169,8 +306,10 @@ $("send").onsubmit=async e=>{
     }
   }catch(err){$("text").value=text;fail(err)}
 };
-$("back").onclick=()=>{open=null;show()};
-for(const b of $("tabs").children)b.onclick=()=>{tab=b.dataset.tab;open=null;show()};
+$("back").onclick=()=>{if(open)open=null;else premiumPage=false;show()};
+$("text").onkeydown=e=>{if(e.key==="Enter"&&!prefs.enter)e.preventDefault()};
+apply();
+for(const b of $("tabs").children)b.onclick=()=>{tab=b.dataset.tab;open=null;premiumPage=false;show()};
 
 function guest(){
   const mail=el("form"),m=input("Почта","email"),p=input("Пароль (от 6 символов)","password");
@@ -201,7 +340,17 @@ function guest(){
   screen("aximgram",mail,phone);
 }
 
-function start(){
+async function start(){
+  const uid=me;
+  try{
+    const g=await getDoc(doc(db,"game",me)),d=g.exists()?g.data():{};
+    game={stars:Number(d.stars)||0,power:Number(d.power)||1};
+  }catch(e){game=null}
+  if(uid!==me)return;
+  stops.push(onSnapshot(collection(db,"premium"),s=>{
+    subs=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
+    if(!open&&(tab==="chats"||premiumPage))show();
+  },fail));
   $("tabs").hidden=false;
   stops.push(onSnapshot(collection(db,"users"),s=>{
     users=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
@@ -216,7 +365,7 @@ function start(){
 
 onAuthStateChanged(auth,async user=>{
   stops.forEach(s=>s());stops=[];
-  me=null;users={};chats=[];open=null;tab="chats";$("tabs").hidden=true;say("");
+  me=null;users={};subs={};game=null;clearTimeout(timer);timer=0;premiumPage=false;chats=[];open=null;tab="chats";$("tabs").hidden=true;say("");
   if(!user)return guest();
   if(user.email&&!user.emailVerified){
     return screen("Подтвердите почту",
