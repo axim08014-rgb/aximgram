@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>aximgram</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:16px/1.4 system-ui,sans-serif;background:#0f131a;color:#e8ecf3}
+[hidden]{display:none!important}
+#root{height:100%;height:100dvh;max-width:720px;margin:auto;display:flex;flex-direction:column}
+header{display:flex;gap:8px;align-items:center;background:#181e28;padding:10px 12px}
+h1{font-size:19px}
+#view{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+input,button{font:inherit;color:inherit;border-radius:16px;border:1px solid #2a3240;background:#181e28;padding:11px 14px}
+button{cursor:pointer;border:0;background:#3b76e8;color:#fff}
+form{display:flex;flex-direction:column;gap:10px}
+h2{font-size:17px;margin-top:8px}
+.row{background:#181e28;color:inherit;text-align:left;flex:none}
+.row small{display:block;color:#8f99ab;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg{flex:none;max-width:80%;align-self:flex-start;background:#181e28;border-radius:16px;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:#3b76e8}
+.msg b{display:block;font-size:13px;color:#7aa7ff}
+.msg small{display:block;font-size:11px;opacity:.65;text-align:right}
+.msg button{background:none;font-size:11px;padding:0 0 0 8px}
+#send{flex-direction:row;background:#181e28;padding:10px}
+#send input{flex:1;min-width:0;background:#0f131a}
+nav{display:flex;background:#181e28;border-top:1px solid #2a3240}
+nav button{flex:1;background:none;color:#8f99ab;border-radius:0}
+nav button[aria-pressed=true]{color:#7aa7ff;font-weight:700}
+#status{color:#ffcf66;padding:0 12px}
+.hint{color:#8f99ab;text-align:center}
+</style>
+</head>
+<body>
+<div id="root">
+<header><button id="back" aria-label="Назад" hidden>‹</button><h1 id="title">aximgram</h1></header>
+<p id="status" aria-live="polite"></p>
+<div id="view"><p class="hint">Загрузка…</p></div>
+<form id="send" hidden><input id="text" maxlength="2000" autocomplete="off" placeholder="Сообщение" aria-label="Сообщение"><button>➤</button></form>
+<nav id="tabs" hidden><button data-tab="chats">💬 Чаты</button><button data-tab="contacts">🔍 Поиск</button><button data-tab="profile">👤 Профиль</button></nav>
+</div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,
+  sendEmailVerification,signInWithPhoneNumber,RecaptchaVerifier,signOut}
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,doc,getDoc,getDocs,addDoc,deleteDoc,onSnapshot,query,where,orderBy,limit,writeBatch,serverTimestamp}
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app=initializeApp({
+  apiKey:"AIzaSyChC0I3GZxrleE6da-KPi40owm7Cfhgqj8",
+  authDomain:"aximgram.firebaseapp.com",
+  projectId:"aximgram",
+  storageBucket:"aximgram.firebasestorage.app",
+  messagingSenderId:"302555181803",
+  appId:"1:302555181803:web:1683f748bd042c060c84ae"
+});
+const auth=getAuth(app),db=getFirestore(app);
+auth.languageCode="ru";
+
+const $=id=>document.getElementById(id);
+const say=t=>$("status").textContent=t;
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+const button=(text,fn,cls)=>{const b=el("button",text,cls);b.type="button";b.onclick=fn;return b};
+const input=(ph,type="text",value="")=>{const i=el("input");i.type=type;i.placeholder=ph;i.setAttribute("aria-label",ph);i.value=value;return i};
+const ERRORS={
+  "auth/invalid-credential":"Неверная почта или пароль",
+  "auth/email-already-in-use":"Эта почта уже зарегистрирована, нажмите «Войти»",
+  "auth/invalid-phone-number":"Неверный формат номера",
+  "auth/invalid-verification-code":"Неверный код",
+  "auth/too-many-requests":"Слишком много попыток, подождите",
+  "auth/billing-not-enabled":"Для SMS нужен тариф Blaze",
+  "permission-denied":"Нет доступа. Проверьте правила Firestore"
+};
+const fail=e=>say(ERRORS[e.code]||"Ошибка: "+(e.code||e.message));
+
+let me=null,users={},chats=[],tab="chats",open=null,stops=[],stopRoom=null;
+const nameOf=id=>users[id]?.username?"@"+users[id].username:"Гость "+id.slice(0,4);
+const pairOf=id=>[me,id].sort().join("_");
+const other=c=>c.members.find(m=>m!==me);
+
+function screen(title,...nodes){
+  stopRoom?.();stopRoom=null;
+  $("title").textContent=title;$("view").replaceChildren(...nodes);
+  $("send").hidden=!open;$("back").hidden=!open;
+  for(const b of $("tabs").children)b.setAttribute("aria-pressed",b.dataset.tab===tab);
+}
+function row(title,sub,fn){const b=button(title,fn,"row");if(sub)b.append(el("small",sub));return b}
+
+function show(){
+  say("");
+  if(open)return room();
+  if(tab==="chats"){
+    const list=[...chats].sort((a,b)=>b.ts.toMillis()-a.ts.toMillis());
+    return screen("aximgram",row("# Общий чат","Все участники aximgram",()=>go("general")),
+      ...list.map(c=>row(nameOf(other(c)),c.last,()=>go(other(c)))));
+  }
+  if(tab==="contacts"){
+    const q=input("@юзернейм или номер"),found=el("div");
+    found.style.cssText="display:flex;flex-direction:column;gap:8px";
+    const draw=()=>{
+      const text=q.value.trim().replace(/^@/,"").toLowerCase(),num=q.value.replace(/\D/g,"");
+      const ids=Object.keys(users).filter(id=>id!==me&&(!text||users[id].username?.startsWith(text)||(num.length>4&&String(users[id].number||"").replace(/\D/g,"")===num)));
+      found.replaceChildren(...ids.slice(0,50).map(id=>row(nameOf(id),users[id].number||"Написать",()=>go(id))));
+      if(!ids.length)found.append(el("p","Никого не нашли","hint"));
+    };
+    q.oninput=draw;draw();
+    return screen("Поиск",q,found);
+  }
+  const f=el("form"),u=input("Юзернейм, например axim","text",users[me]?.username||""),n=input("Визуальный номер","tel",users[me]?.number||""),b=el("button","Сохранить");
+  u.maxLength=21;n.maxLength=20;
+  f.append(u,n,b);
+  f.onsubmit=async e=>{
+    e.preventDefault();
+    const username=u.value.trim().replace(/^@/,"").toLowerCase(),number=n.value.trim(),old=users[me]?.username||"";
+    if(username&&!/^[a-z0-9_]{3,20}$/.test(username))return say("Юзернейм: 3–20 символов, латиница, цифры и _");
+    b.disabled=true;
+    try{
+      if(username&&username!==old&&(await getDoc(doc(db,"usernames",username))).exists()){b.disabled=false;return say("Этот юзернейм занят")}
+      const batch=writeBatch(db);
+      if(username!==old){
+        if(username)batch.set(doc(db,"usernames",username),{uid:me});
+        if(old)batch.delete(doc(db,"usernames",old));
+      }
+      batch.set(doc(db,"users",me),{username,number});
+      await batch.commit();say("Сохранено");
+    }catch(err){fail(err)}
+    b.disabled=false;
+  };
+  const account=auth.currentUser.email||auth.currentUser.phoneNumber;
+  screen("Профиль",el("h2",nameOf(me)),el("p","Вход: "+account+" (видите только вы)","hint"),f,button("Выйти",()=>signOut(auth)));
+}
+
+function go(id){open=id;show()}
+function room(){
+  const id=open,group=id==="general";
+  screen(group?"Общий чат":nameOf(id),el("p","Загрузка…","hint"));
+  const path=group?["general"]:["chats",pairOf(id),"messages"];
+  stopRoom=onSnapshot(query(collection(db,...path),orderBy("ts","desc"),limit(200)),snap=>{
+    const view=$("view");
+    view.replaceChildren(...snap.docs.reverse().map(d=>{
+      const m=d.data({serverTimestamps:"estimate"}),from=group?m.uid:m.from,box=el("div","",from===me?"msg me":"msg");
+      if(group&&from!==me)box.append(el("b",nameOf(from)));
+      box.append(el("span",m.text));
+      const info=el("small",m.ts.toDate().toLocaleString("ru",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}));
+      if(from===me)info.append(button("удалить",()=>deleteDoc(d.ref).catch(fail)));
+      box.append(info);return box;
+    }));
+    if(!snap.docs.length)view.append(el("p","Пока пусто. Напишите первое сообщение.","hint"));
+    view.scrollTop=view.scrollHeight;
+  },fail);
+}
+
+$("send").onsubmit=async e=>{
+  e.preventDefault();
+  const text=$("text").value.trim(),id=open;
+  if(!text)return;
+  $("text").value="";
+  try{
+    if(id==="general")await addDoc(collection(db,"general"),{uid:me,text,ts:serverTimestamp()});
+    else{
+      const pair=pairOf(id),batch=writeBatch(db);
+      batch.set(doc(db,"chats",pair),{members:[me,id].sort(),last:text.slice(0,80),ts:serverTimestamp()});
+      batch.set(doc(collection(db,"chats",pair,"messages")),{from:me,to:id,text,ts:serverTimestamp()});
+      await batch.commit();
+    }
+  }catch(err){$("text").value=text;fail(err)}
+};
+$("back").onclick=()=>{open=null;show()};
+for(const b of $("tabs").children)b.onclick=()=>{tab=b.dataset.tab;open=null;show()};
+
+function guest(){
+  const mail=el("form"),m=input("Почта","email"),p=input("Пароль (от 6 символов)","password");
+  m.required=p.required=true;p.minLength=6;
+  const enter=el("button","Войти"),register=el("button","Зарегистрироваться");register.value="new";
+  mail.append(el("h2","Вход по почте"),m,p,enter,register);
+  mail.onsubmit=async e=>{
+    e.preventDefault();say("");
+    try{
+      if(e.submitter?.value==="new"){
+        const {user}=await createUserWithEmailAndPassword(auth,m.value,p.value);
+        await sendEmailVerification(user);
+      }else await signInWithEmailAndPassword(auth,m.value,p.value);
+    }catch(err){fail(err)}
+  };
+  const phone=el("form"),num=input("+79991234567","tel"),cap=el("div"),code=input("Код из SMS"),get=el("button","Получить SMS");
+  let captcha,confirmation;code.hidden=true;
+  phone.append(el("h2","Вход по номеру"),num,cap,code,get);
+  phone.onsubmit=async e=>{
+    e.preventDefault();say("");
+    try{
+      if(confirmation)return await confirmation.confirm(code.value.trim());
+      captcha??=new RecaptchaVerifier(auth,cap,{size:"normal"});
+      confirmation=await signInWithPhoneNumber(auth,num.value.replace(/[^+\d]/g,""),captcha);
+      code.hidden=false;get.textContent="Подтвердить";say("Код отправлен");
+    }catch(err){fail(err);if(!confirmation){captcha?.clear();captcha=undefined}}
+  };
+  screen("aximgram",mail,phone);
+}
+
+function start(){
+  $("tabs").hidden=false;
+  stops.push(onSnapshot(collection(db,"users"),s=>{
+    users=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
+    if(!open&&tab==="chats")show();
+  },fail));
+  stops.push(onSnapshot(query(collection(db,"chats"),where("members","array-contains",me)),s=>{
+    chats=s.docs.map(d=>d.data({serverTimestamps:"estimate"}));
+    if(!open&&tab==="chats")show();
+  },fail));
+  show();
+}
+
+onAuthStateChanged(auth,async user=>{
+  stops.forEach(s=>s());stops=[];
+  me=null;users={};chats=[];open=null;tab="chats";$("tabs").hidden=true;say("");
+  if(!user)return guest();
+  if(user.email&&!user.emailVerified){
+    return screen("Подтвердите почту",
+      el("p","Мы отправили письмо на "+user.email+". Проверьте «Спам», нажмите на ссылку и вернитесь сюда.","hint"),
+      button("Я подтвердил",async()=>{
+        await user.reload();
+        if(!user.emailVerified)return say("Почта ещё не подтверждена");
+        await user.getIdToken(true);location.reload();
+      }),
+      button("Отправить письмо ещё раз",()=>sendEmailVerification(user).then(()=>say("Отправлено"),fail)),
+      button("Выйти",()=>signOut(auth)));
+  }
+  try{await user.getIdToken(true)}catch(e){}
+  me=user.uid;start();
+});
+</script>
+</body>
+</html>
