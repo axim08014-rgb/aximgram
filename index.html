@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>aximgram — вход</title>
+<style>
+body{font:16px/1.4 system-ui,sans-serif;background:#0f131a;color:#e8ecf3;margin:0;padding:24px}
+main{max-width:360px;margin:auto}
+section,form{display:flex;flex-direction:column;gap:10px;margin-bottom:24px}
+[hidden]{display:none}
+input,button{font:inherit;padding:12px 14px;border-radius:14px;border:1px solid #2a3240;background:#181e28;color:inherit}
+button{background:#3b76e8;border:0;cursor:pointer}
+#status{color:#ffcf66;min-height:1.4em}
+</style>
+</head>
+<body>
+<main>
+<h1>aximgram</h1>
+<p id="status" aria-live="polite"></p>
+
+<div id="guest">
+  <form id="mailForm">
+    <h2>Вход по почте</h2>
+    <input id="mail" type="email" placeholder="Почта" autocomplete="email" required>
+    <input id="pass" type="password" placeholder="Пароль (от 6 символов)" autocomplete="current-password" minlength="6" required>
+    <button name="login">Войти</button>
+    <button name="register">Зарегистрироваться</button>
+  </form>
+  <form id="phoneForm">
+    <h2>Вход по номеру</h2>
+    <input id="phone" type="tel" placeholder="+79991234567" autocomplete="tel" required>
+    <div id="captcha"></div>
+    <button>Получить SMS</button>
+  </form>
+  <form id="codeForm" hidden>
+    <input id="code" inputmode="numeric" placeholder="Код из SMS" autocomplete="one-time-code" required>
+    <button>Подтвердить</button>
+  </form>
+</div>
+
+<section id="profile" hidden>
+  <h2>Профиль</h2>
+  <div id="who"></div>
+  <button id="logout">Выйти</button>
+</section>
+</main>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,
+  sendEmailVerification,signInWithPhoneNumber,RecaptchaVerifier,signOut}
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+// Настройки проекта aximgram
+const config={
+  apiKey:"AIzaSyChC0I3GZxrleE6da-KPi40owm7Cfhgqj8",
+  authDomain:"aximgram.firebaseapp.com",
+  projectId:"aximgram",
+  storageBucket:"aximgram.firebasestorage.app",
+  messagingSenderId:"302555181803",
+  appId:"1:302555181803:web:1683f748bd042c060c84ae"
+};
+
+const $=id=>document.getElementById(id);
+const say=t=>$("status").textContent=t;
+const auth=getAuth(initializeApp(config));
+auth.languageCode="ru";
+const ERRORS={
+  "auth/invalid-credential":"Неверная почта или пароль",
+  "auth/email-already-in-use":"Эта почта уже зарегистрирована",
+  "auth/invalid-phone-number":"Неверный формат номера",
+  "auth/invalid-verification-code":"Неверный код",
+  "auth/too-many-requests":"Слишком много попыток, подождите",
+  "auth/billing-not-enabled":"Для SMS нужен тариф Blaze",
+  "auth/api-key-not-valid.-please-pass-a-valid-api-key.":"Сначала вставьте настройки Firebase в код"
+};
+const fail=e=>say(ERRORS[e.code]||"Ошибка: "+e.code);
+
+onAuthStateChanged(auth,u=>{
+  $("guest").hidden=!!u;$("profile").hidden=!u;
+  if(u)$("who").textContent=u.phoneNumber||u.email+(u.emailVerified?" (подтверждена)":" (не подтверждена, проверьте почту)");
+});
+
+$("mailForm").onsubmit=async e=>{
+  e.preventDefault();say("");
+  try{
+    if(e.submitter?.name==="register"){
+      const {user}=await createUserWithEmailAndPassword(auth,$("mail").value,$("pass").value);
+      await sendEmailVerification(user);
+      say("Мы отправили письмо для подтверждения");
+    }else await signInWithEmailAndPassword(auth,$("mail").value,$("pass").value);
+    $("pass").value="";
+  }catch(err){fail(err)}
+};
+
+let captcha,confirmation;
+$("phoneForm").onsubmit=async e=>{
+  e.preventDefault();say("");
+  try{
+    captcha??=new RecaptchaVerifier(auth,"captcha",{size:"normal"});
+    confirmation=await signInWithPhoneNumber(auth,$("phone").value.replace(/[^+\d]/g,""),captcha);
+    $("codeForm").hidden=false;say("Код отправлен");
+  }catch(err){fail(err);captcha?.clear();captcha=undefined}
+};
+$("codeForm").onsubmit=async e=>{
+  e.preventDefault();
+  try{await confirmation.confirm($("code").value.trim());$("codeForm").hidden=true;say("")}catch(err){fail(err)}
+};
+$("logout").onclick=()=>signOut(auth);
+</script>
+</body>
+</html>
